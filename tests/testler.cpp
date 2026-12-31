@@ -1,6 +1,7 @@
 // Testler her derleme türünde çalışsın diye NDEBUG kapatılır.
 #undef NDEBUG
 
+#include "algoritmalar.hpp"
 #include "arama_agaci.hpp"
 #include "degerlendirme.hpp"
 #include "ders_kaydi.hpp"
@@ -21,6 +22,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -327,6 +329,37 @@ void testHashTablosu() {
     assert(*tablo.bul("k1") == 100 && tablo.boyut() == 7);
 }
 
+void testAlgoritmalar() {
+    std::vector<int> v{5, 2, 9, 1, 7};
+    okul::sirala(v.begin(), v.end(), [](int a, int b) { return a < b; });
+    assert((v == std::vector<int>{1, 2, 5, 7, 9}));
+    okul::sirala(v.begin(), v.end(), [](int a, int b) { return a > b; });
+    assert((v == std::vector<int>{9, 7, 5, 2, 1}));
+
+    auto cift = okul::bul(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
+    assert(cift != v.end() && *cift == 2);
+    assert(okul::bul(v.begin(), v.end(), [](int x) { return x > 100; }) == v.end());
+
+    std::vector<int> buyukler;
+    okul::filtrele(v.begin(), v.end(), std::back_inserter(buyukler), [](int x) { return x > 4; });
+    assert((buyukler == std::vector<int>{9, 7, 5}));
+    assert(okul::topla(v.begin(), v.end(), 0) == 24);
+
+    // Boş aralık
+    std::vector<int> bos;
+    okul::sirala(bos.begin(), bos.end(), [](int a, int b) { return a < b; });
+    assert(okul::topla(bos.begin(), bos.end(), 0) == 0);
+
+    // Aynı fonksiyonlar kendi listemizle de çalışır
+    okul::Liste<int> liste;
+    for (int x : {3, 1, 2}) {
+        liste.ekleSona(x);
+    }
+    okul::sirala(liste.begin(), liste.end(), [](int a, int b) { return a < b; });
+    assert(*liste.begin() == 1);
+    assert(okul::topla(liste.begin(), liste.end(), 0) == 6);
+}
+
 int main() {
     testMetin();
     testOgrenci();
@@ -339,6 +372,7 @@ int main() {
     testObek();
     testAramaAgaci();
     testHashTablosu();
+    testAlgoritmalar();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }
