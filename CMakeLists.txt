@@ -6,6 +6,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(cekirdek
     src/degerlendirme.cpp
+    src/ders_kaydi.cpp
+    src/ders_tanimi.cpp
+    src/harf_notu.cpp
     src/metin.cpp
     src/odev.cpp
     src/ogrenci.cpp

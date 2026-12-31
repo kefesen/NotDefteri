@@ -2,6 +2,9 @@
 #undef NDEBUG
 
 #include "degerlendirme.hpp"
+#include "ders_kaydi.hpp"
+#include "ders_tanimi.hpp"
+#include "harf_notu.hpp"
 #include "hatalar.hpp"
 #include "metin.hpp"
 #include "odev.hpp"
@@ -128,11 +131,60 @@ void testHatalar() {
     assert(firlatirMi<okul::NotDefteriHatasi>([] { okul::Sinav("S", 40, 101); }));
 }
 
+void testHarfNotu() {
+    assert(okul::harfNotu(100) == "AA");
+    assert(okul::harfNotu(90) == "AA");
+    assert(okul::harfNotu(89.99) == "BA");
+    assert(okul::harfNotu(82.4) == "BB");
+    assert(okul::harfNotu(60) == "DD");
+    assert(okul::harfNotu(50) == "FD");
+    assert(okul::harfNotu(49.9) == "FF");
+    assert(okul::harfNotu(0) == "FF");
+    assert(okul::harfNotu(89.99999999) == "AA"); // double hatası harfi düşürmez
+    assert(yakin(okul::harfKatsayisi(82.4), 3.0));
+    assert(okul::kaldiMi("FD") && okul::kaldiMi("FF") && !okul::kaldiMi("DD"));
+}
+
+void testDersKaydi() {
+    auto ders = std::make_shared<const okul::DersTanimi>(
+        okul::DersTanimi{"BILB2001", "Yazılım Geliştirme I", 5});
+    okul::DersKaydi kayit(ders);
+
+    // Boş kayıt
+    assert(yakin(kayit.ortalama(), 0));
+    assert(!kayit.tamamlandiMi());
+
+    kayit += std::make_unique<okul::Sinav>("Ara Sınav", 40, 78);
+    assert(yaz(kayit).find("UYARI") != std::string::npos); // toplam henüz 40
+    kayit += std::make_unique<okul::Odev>("Lab Ödevleri", 20, 90, 1);
+    kayit += std::make_unique<okul::Proje>("Dönem Projesi", 40, 85, 90);
+
+    // Elle: 78*0.40 + 80*0.20 + 88*0.40 = 31.2 + 16 + 35.2 = 82.4
+    assert(yakin(kayit.ortalama(), 82.4));
+    assert(kayit.tamamlandiMi());
+    assert(yaz(kayit).find("UYARI") == std::string::npos);
+
+    // 100'ü aşan ekleme reddedilir ve kayıt hiç değişmez
+    assert(firlatirMi<okul::AgirlikHatasi>(
+        [&kayit] { kayit += std::make_unique<okul::Sinav>("Fazla", 10, 100); }));
+    assert(kayit.bilesenSayisi() == 3);
+    assert(yakin(kayit.ortalama(), 82.4));
+
+    // Ders tanımı kopyalanmaz, paylaşılır
+    okul::DersKaydi ikinci(ders);
+    assert(&kayit.ders() == &ikinci.ders());
+    assert(ders.use_count() == 3); // ders, kayit, ikinci
+
+    assert(firlatirMi<okul::GecersizBilgi>([] { okul::DersKaydi bos(nullptr); }));
+}
+
 int main() {
     testMetin();
     testOgrenci();
     testDegerlendirme();
     testHatalar();
+    testHarfNotu();
+    testDersKaydi();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }
