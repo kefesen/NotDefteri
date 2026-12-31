@@ -1,0 +1,19 @@
+name: Derle ve test et
+
+on: [push, workflow_dispatch]
+
+jobs:
+  derle:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Yapılandır (uyarılar hata sayılır)
+        run: cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - name: Derle
+        run: cmake --build build --config Debug
+      - name: Testler
+        run: ctest --test-dir build -C Debug --output-on-failure
