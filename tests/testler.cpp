@@ -6,6 +6,7 @@
 #include "ders_tanimi.hpp"
 #include "harf_notu.hpp"
 #include "hatalar.hpp"
+#include "karne.hpp"
 #include "metin.hpp"
 #include "odev.hpp"
 #include "ogrenci.hpp"
@@ -178,6 +179,31 @@ void testDersKaydi() {
     assert(firlatirMi<okul::GecersizBilgi>([] { okul::DersKaydi bos(nullptr); }));
 }
 
+void testKarne() {
+    okul::Ogrenci ayse("202612345", "Ayşe", "Yılmaz");
+    okul::Karne karne(ayse);
+    assert(yakin(karne.gano(), 0)); // ders yokken sıfıra bölme yok
+    assert(karne.tamamlananDersSayisi() == 0);
+
+    auto besKredi = std::make_shared<const okul::DersTanimi>(okul::DersTanimi{"A1", "A", 5});
+    auto ucKredi = std::make_shared<const okul::DersTanimi>(okul::DersTanimi{"B1", "B", 3});
+    auto yarim = std::make_shared<const okul::DersTanimi>(okul::DersTanimi{"C1", "C", 4});
+
+    karne.dersEkle(besKredi) += std::make_unique<okul::Sinav>("Final", 100, 95); // AA = 4.0
+    karne.dersEkle(ucKredi) += std::make_unique<okul::Sinav>("Final", 100, 72);  // CC = 2.0
+    // Elle: (4.0*5 + 2.0*3) / 8 = 3.25
+    assert(yakin(karne.gano(), 3.25));
+
+    // Ağırlığı tamamlanmamış ders GANO'yu değiştirmez
+    karne.dersEkle(yarim) += std::make_unique<okul::Sinav>("Ara Sınav", 40, 10);
+    assert(yakin(karne.gano(), 3.25));
+    assert(karne.tamamlananDersSayisi() == 2);
+
+    assert(karne.kayitBul("A1") != nullptr);
+    assert(karne.kayitBul("YOK") == nullptr);
+    assert(firlatirMi<okul::KayitHatasi>([&] { karne.dersEkle(ucKredi); }));
+}
+
 int main() {
     testMetin();
     testOgrenci();
@@ -185,6 +211,7 @@ int main() {
     testHatalar();
     testHarfNotu();
     testDersKaydi();
+    testKarne();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }
