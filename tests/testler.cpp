@@ -1,14 +1,22 @@
 // Testler her derleme türünde çalışsın diye NDEBUG kapatılır.
 #undef NDEBUG
 
+#include "degerlendirme.hpp"
+#include "hatalar.hpp"
 #include "metin.hpp"
+#include "odev.hpp"
 #include "ogrenci.hpp"
+#include "proje.hpp"
+#include "sinav.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 // --- Yardımcılar ---
 
@@ -82,9 +90,49 @@ void testOgrenci() {
     assert(yaz(ayse) == "Ayşe Yılmaz (202612345)");
 }
 
+void testDegerlendirme() {
+    assert(yakin(okul::Sinav("Ara Sınav", 40, 78).puan(), 78));
+    assert(yakin(okul::Odev("Lab", 20, 90, 1).puan(), 80));
+    assert(yakin(okul::Odev("Lab", 20, 90, 0).puan(), 90));
+    assert(yakin(okul::Odev("Lab", 20, 30, 5).puan(), 0)); // ceza 0'ın altına indirmez
+    assert(yakin(okul::Proje("Dönem", 40, 85, 90).puan(), 88));
+
+    // Sınır puanlar kabul edilir
+    assert(yakin(okul::Sinav("S", 100, 0).puan(), 0));
+    assert(yakin(okul::Sinav("S", 100, 100).puan(), 100));
+
+    // Taban işaretçisi üzerinden her tür kendi kuralını uygular
+    std::vector<std::unique_ptr<okul::Degerlendirme>> liste;
+    liste.push_back(std::make_unique<okul::Sinav>("S", 40, 50));
+    liste.push_back(std::make_unique<okul::Odev>("O", 20, 50, 2));
+    liste.push_back(std::make_unique<okul::Proje>("P", 40, 50, 100));
+    assert(yakin(liste[0]->puan(), 50) && liste[0]->tur() == "Sınav");
+    assert(yakin(liste[1]->puan(), 30) && liste[1]->tur() == "Ödev");
+    assert(yakin(liste[2]->puan(), 80) && liste[2]->tur() == "Proje");
+
+    // Soyut taban örneklenemez, sanal yıkıcısı vardır
+    static_assert(std::is_abstract_v<okul::Degerlendirme>);
+    static_assert(std::has_virtual_destructor_v<okul::Degerlendirme>);
+}
+
+void testHatalar() {
+    using okul::AgirlikHatasi;
+    using okul::GecersizNot;
+    assert(firlatirMi<GecersizNot>([] { okul::Sinav("S", 40, 101); }));
+    assert(firlatirMi<GecersizNot>([] { okul::Sinav("S", 40, -1); }));
+    assert(firlatirMi<GecersizNot>([] { okul::Odev("O", 20, 90, -1); }));
+    assert(firlatirMi<GecersizNot>([] { okul::Proje("P", 40, 50, 120); }));
+    assert(firlatirMi<AgirlikHatasi>([] { okul::Sinav("S", 0, 50); }));
+    assert(firlatirMi<AgirlikHatasi>([] { okul::Sinav("S", 101, 50); }));
+    // Ortak taban bütün hataları yakalar
+    assert(firlatirMi<okul::NotDefteriHatasi>([] { okul::Sinav("S", 40, 101); }));
+}
+
 int main() {
     testMetin();
     testOgrenci();
+    testDegerlendirme();
+    testHatalar();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }

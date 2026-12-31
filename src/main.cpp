@@ -1,13 +1,25 @@
-#include "ogrenci.hpp"
+#include "hatalar.hpp"
+#include "odev.hpp"
+#include "proje.hpp"
+#include "sinav.hpp"
 
 #include <iostream>
+#include <memory>
+#include <vector>
 
-// Adım 1 denemesi: geçerli ve geçersiz öğrenci.
+// Adım 2 denemesi: aynı döngüde üç tür, üç farklı puan kuralı.
 int main() {
-    okul::Ogrenci ayse("202612345", "Ayşe", "Yılmaz");
-    okul::Ogrenci hatali("12", "", "Yılmaz");
-    std::cout << ayse << '\n';
-    std::cout << "Ayşe geçerli mi: " << ayse.gecerliMi() << '\n';     // 1
-    std::cout << "Hatalı geçerli mi: " << hatali.gecerliMi() << '\n'; // 0
+    std::vector<std::unique_ptr<okul::Degerlendirme>> liste;
+    liste.push_back(std::make_unique<okul::Sinav>("Ara Sınav", 40, 78));
+    liste.push_back(std::make_unique<okul::Odev>("Lab Ödevleri", 20, 90, 1));
+    liste.push_back(std::make_unique<okul::Proje>("Dönem Projesi", 40, 85, 90));
+    for (const auto& d : liste) {
+        std::cout << d->tur() << ' ' << d->ad() << ": " << d->puan() << '\n';
+    }
+    try {
+        okul::Sinav hatali("Final", 60, 150);
+    } catch (const okul::NotDefteriHatasi& hata) {
+        std::cout << hata.what() << '\n';
+    }
     return 0;
 }
