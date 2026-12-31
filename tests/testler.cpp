@@ -1,24 +1,29 @@
 // Testler her derleme türünde çalışsın diye NDEBUG kapatılır.
 #undef NDEBUG
 
+#include "arama_agaci.hpp"
 #include "degerlendirme.hpp"
 #include "ders_kaydi.hpp"
 #include "ders_tanimi.hpp"
 #include "harf_notu.hpp"
+#include "hash_tablosu.hpp"
 #include "hatalar.hpp"
 #include "karne.hpp"
 #include "liste.hpp"
 #include "metin.hpp"
+#include "obek.hpp"
 #include "odev.hpp"
 #include "ogrenci.hpp"
 #include "proje.hpp"
 #include "sinav.hpp"
+#include "soyad_kaydi.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <iostream>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -269,6 +274,59 @@ void testListe() {
     assert(uzun.bosMu());
 }
 
+void testObek() {
+    okul::Obek<int> obek;
+    assert(obek.bosMu());
+    assert(firlatirMi<std::out_of_range>([&obek] { obek.enBuyukCikar(); }));
+
+    for (int x : {10, 30, 20, 50, 40, 15, 50}) {
+        obek.ekle(x);
+    }
+    std::vector<int> cikan;
+    while (!obek.bosMu()) {
+        cikan.push_back(obek.enBuyukCikar());
+    }
+    assert((cikan == std::vector<int>{50, 50, 40, 30, 20, 15, 10}));
+}
+
+void testAramaAgaci() {
+    okul::AramaAgaci<int> agac;
+    assert(agac.bosMu() && !agac.ara(5));
+    for (int x : {50, 30, 70, 20, 40, 60, 80}) {
+        agac.ekle(x);
+    }
+    assert(agac.sayi() == 7);
+    assert(agac.ara(40) && !agac.ara(55));
+    std::vector<int> sirali;
+    agac.inorder([&sirali](const int& x) { sirali.push_back(x); });
+    assert((sirali == std::vector<int>{20, 30, 40, 50, 60, 70, 80}));
+
+    // Soyad sırası; Ogrenci'nin numara sırasını etkilemez
+    okul::Ogrenci kaya("100000001", "Ali", "Kaya");
+    okul::Ogrenci celik("100000002", "Ali", "Çelik");
+    okul::Ogrenci celik2("100000003", "Veli", "Çelik");
+    assert(okul::SoyadKaydi{&celik} < okul::SoyadKaydi{&kaya});
+    assert(okul::SoyadKaydi{&celik} < okul::SoyadKaydi{&celik2}); // soyad eşit: ada bakılır
+    assert(kaya < celik);                                        // numara sırası
+}
+
+void testHashTablosu() {
+    okul::HashTablosu<std::string, int> tablo;
+    assert(tablo.bul("yok") == nullptr);
+    for (int i = 1; i <= 6; ++i) {
+        tablo.ekle("k" + std::to_string(i), i);
+    }
+    assert(tablo.kovaSayisi() == 8); // 6/8 = 0.75, eşik aşılmadı
+    tablo.ekle("k7", 7);
+    assert(tablo.kovaSayisi() == 16); // 7/8 > 0.75, tablo büyüdü
+    for (int i = 1; i <= 7; ++i) {
+        const int* deger = tablo.bul("k" + std::to_string(i));
+        assert(deger != nullptr && *deger == i); // büyümeden sonra hepsi bulunuyor
+    }
+    tablo.ekle("k1", 100); // var olan anahtar güncellenir
+    assert(*tablo.bul("k1") == 100 && tablo.boyut() == 7);
+}
+
 int main() {
     testMetin();
     testOgrenci();
@@ -278,6 +336,9 @@ int main() {
     testDersKaydi();
     testKarne();
     testListe();
+    testObek();
+    testAramaAgaci();
+    testHashTablosu();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }

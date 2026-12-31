@@ -15,6 +15,7 @@ add_library(cekirdek
     src/ogrenci.cpp
     src/proje.cpp
     src/sinav.cpp
+    src/soyad_kaydi.cpp
 )
 target_include_directories(cekirdek PUBLIC include)
 if(MSVC)
