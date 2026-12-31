@@ -1,19 +1,17 @@
-#include "karne.hpp"
-#include "sinav.hpp"
+#include "liste.hpp"
+#include "ogrenci.hpp"
 
 #include <iostream>
-#include <memory>
 
-// Adım 4 denemesi: iki dersli bir karne ve GANO.
+// Adım 5 denemesi: kendi listemizi for döngüsüyle gezmek.
 int main() {
-    okul::Ogrenci elif("202612347", "Elif", "Çelik");
-    okul::Karne karne(elif);
-    auto yg = std::make_shared<const okul::DersTanimi>(
-        okul::DersTanimi{"BILB2001", "Yazılım Geliştirme I", 5});
-    auto mat =
-        std::make_shared<const okul::DersTanimi>(okul::DersTanimi{"MAT101", "Matematik I", 6});
-    karne.dersEkle(yg) += std::make_unique<okul::Sinav>("Final", 100, 95);
-    karne.dersEkle(mat) += std::make_unique<okul::Sinav>("Final", 100, 87);
-    std::cout << karne; // GANO = (4.0*5 + 3.5*6) / 11
+    okul::Liste<okul::Ogrenci> ogrenciler;
+    ogrenciler.ekleSona(okul::Ogrenci("202612345", "Ayşe", "Yılmaz"));
+    ogrenciler.ekleSona(okul::Ogrenci("202612346", "Mehmet", "Kaya"));
+    ogrenciler.ekleSona(okul::Ogrenci("202612347", "Elif", "Çelik"));
+    for (const auto& o : ogrenciler) {
+        std::cout << o << '\n';
+    }
+    std::cout << "Toplam: " << ogrenciler.boyut() << '\n';
     return 0;
 }

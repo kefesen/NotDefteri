@@ -7,6 +7,7 @@
 #include "harf_notu.hpp"
 #include "hatalar.hpp"
 #include "karne.hpp"
+#include "liste.hpp"
 #include "metin.hpp"
 #include "odev.hpp"
 #include "ogrenci.hpp"
@@ -20,6 +21,7 @@
 #include <sstream>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 // --- Yardımcılar ---
@@ -204,6 +206,69 @@ void testKarne() {
     assert(firlatirMi<okul::KayitHatasi>([&] { karne.dersEkle(ucKredi); }));
 }
 
+// const listeyi gezebilmek const_iterator gerektirir.
+int listeTopla(const okul::Liste<int>& liste) {
+    int toplam = 0;
+    for (const auto& x : liste) {
+        toplam += x;
+    }
+    return toplam;
+}
+
+void testListe() {
+    // Boş liste
+    okul::Liste<int> liste;
+    assert(liste.bosMu());
+    assert(!(liste.begin() != liste.end()));
+    assert(listeTopla(liste) == 0);
+
+    // Tek eleman, sonra birkaç eleman: ekleme sırası korunur
+    liste.ekleSona(1);
+    assert(liste.boyut() == 1 && *liste.begin() == 1);
+    liste.ekleSona(2);
+    liste.ekleSona(3);
+    int beklenen = 1;
+    for (const auto& x : liste) {
+        assert(x == beklenen);
+        ++beklenen;
+    }
+    assert(beklenen == 4);
+
+    // const olmayan yineleyici değeri değiştirebilir
+    for (auto& x : liste) {
+        x *= 10;
+    }
+    assert(listeTopla(liste) == 60);
+
+    // ekleSona'nın verdiği adres, liste büyüse de geçerli kalır
+    okul::Liste<std::string> metinler;
+    const std::string& ilk = metinler.ekleSona("ilk");
+    for (int i = 0; i < 100; ++i) {
+        metinler.ekleSona("diğer");
+    }
+    assert(&ilk == &*metinler.begin());
+
+    // Taşıma: kaynak boş ve kullanılabilir kalır
+    okul::Liste<int> yeni = std::move(liste);
+    assert(yeni.boyut() == 3 && listeTopla(yeni) == 60);
+    assert(liste.bosMu());
+    liste.ekleSona(7);
+    assert(listeTopla(liste) == 7 && listeTopla(yeni) == 60);
+    yeni = std::move(liste);
+    assert(yeni.boyut() == 1 && listeTopla(yeni) == 7);
+
+    // Liste kopyalanamaz
+    static_assert(!std::is_copy_constructible_v<okul::Liste<int>>);
+
+    // Çok uzun liste silinirken çağrı yığını taşmaz
+    okul::Liste<int> uzun;
+    for (int i = 0; i < 300000; ++i) {
+        uzun.ekleSona(i);
+    }
+    uzun.temizle();
+    assert(uzun.bosMu());
+}
+
 int main() {
     testMetin();
     testOgrenci();
@@ -212,6 +277,7 @@ int main() {
     testHarfNotu();
     testDersKaydi();
     testKarne();
+    testListe();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }
