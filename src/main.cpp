@@ -1,20 +1,15 @@
-#include "algoritmalar.hpp"
+#include "not_defteri.hpp"
 
 #include <iostream>
-#include <iterator>
-#include <vector>
 
-// Adım 7 denemesi: sıralama ölçütünü ve koşulu lambda ile vermek.
+// Adım 8 denemesi: örnek veriyi yükleyip bir karne yazdırmak.
 int main() {
-    std::vector<int> notlar{55, 90, 42, 78};
-    okul::sirala(notlar.begin(), notlar.end(), [](int a, int b) { return a > b; });
-    std::cout << "Yüksekten düşüğe:";
-    for (int n : notlar) {
-        std::cout << ' ' << n;
+    okul::NotDefteri defter;
+    defter.ornekVeriEkle();
+    std::cout << defter.karne("202612345");
+    std::cout << "Sınıf listesi:\n";
+    for (const okul::Ogrenci* o : defter.sinifListesi()) {
+        std::cout << "  " << *o << '\n';
     }
-    std::vector<int> kalan;
-    okul::filtrele(notlar.begin(), notlar.end(), std::back_inserter(kalan),
-                   [](int n) { return n < 60; });
-    std::cout << "\n60 altı: " << kalan.size() << " not\n";
     return 0;
 }

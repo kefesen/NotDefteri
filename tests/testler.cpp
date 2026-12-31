@@ -12,6 +12,7 @@
 #include "karne.hpp"
 #include "liste.hpp"
 #include "metin.hpp"
+#include "not_defteri.hpp"
 #include "obek.hpp"
 #include "odev.hpp"
 #include "ogrenci.hpp"
@@ -360,6 +361,102 @@ void testAlgoritmalar() {
     assert(okul::topla(liste.begin(), liste.end(), 0) == 6);
 }
 
+void testNotDefteri() {
+    okul::NotDefteri defter;
+    // Boş defter
+    assert(defter.ogrenciler().bosMu());
+    assert(defter.sinifListesi().empty());
+    assert(defter.onurListesi(3).empty());
+    assert(firlatirMi<okul::OgrenciBulunamadi>([&] { defter.karne("202612345"); }));
+    assert(firlatirMi<okul::DersBulunamadi>([&] { defter.dersRaporu("YOK"); }));
+
+    // Geçersiz ve yinelenen kayıtlar reddedilir
+    assert(firlatirMi<okul::GecersizBilgi>([&] { defter.ogrenciEkle({"12", "", "Yılmaz"}); }));
+    defter.ogrenciEkle({"202600001", "Ali", "Ak"});
+    assert(firlatirMi<okul::KayitHatasi>([&] { defter.ogrenciEkle({"202600001", "Can", "Er"}); }));
+    assert(defter.ogrenciler().boyut() == 1);
+    assert(firlatirMi<okul::GecersizBilgi>([&] { defter.dersEkle("X1", "Ders", 0); }));
+    auto ders = defter.dersEkle("X1", "Ders", 3);
+    assert(firlatirMi<okul::KayitHatasi>([&] { defter.dersEkle("X1", "Ders", 3); }));
+
+    // Kayıt yokken not girilemez; aynı derse iki kez kaydolunamaz
+    assert(firlatirMi<okul::KayitHatasi>([&] { defter.kayit("202600001", "X1"); }));
+    defter.derseKaydet("202600001", ders);
+    assert(firlatirMi<okul::KayitHatasi>([&] { defter.derseKaydet("202600001", ders); }));
+
+    // Not girilmemiş ders: rapor sıfıra bölmez
+    okul::DersRaporu rapor = defter.dersRaporu("X1");
+    assert(rapor.kayitliOgrenci == 1 && rapor.tamamlananOgrenci == 0);
+
+    // Çok öğrenci eklenince de hepsi numarayla bulunur
+    for (int i = 100; i < 400; ++i) {
+        defter.ogrenciEkle({"202600" + std::to_string(i), "Ad", "Soyad"});
+    }
+    for (int i = 100; i < 400; ++i) {
+        std::string no = "202600" + std::to_string(i);
+        assert(defter.karne(no).ogrenci().no() == no);
+    }
+    assert(defter.karne("202600001").kayitBul("X1") != nullptr); // eski kayıt duruyor
+}
+
+void testOrnekVeri() {
+    okul::NotDefteri defter;
+    defter.ornekVeriEkle();
+    assert(defter.ogrenciler().boyut() == 5);
+    assert(firlatirMi<okul::KayitHatasi>([&] { defter.ornekVeriEkle(); })); // ikinci kez olmaz
+    assert(defter.ogrenciler().boyut() == 5);
+
+    // Karne, proje belgesindeki örnek çıktıyla birebir aynı
+    assert(yaz(defter.karne("202612345")) ==
+           "--- Karne: Ayşe Yılmaz (202612345) ---\n"
+           "BILB2001 Yazılım Geliştirme I (5 kredi)\n"
+           "  Sınav  Ara Sınav        %40   78.0\n"
+           "  Ödev   Lab Ödevleri     %20   80.0  (ham 90, 1 gün gecikme)\n"
+           "  Proje  Dönem Projesi    %40   88.0\n"
+           "  Ortalama: 82.4   Harf: BB\n"
+           "GANO: 3.00\n");
+
+    // Ders tanımı paylaşılıyor: 1 defter + 5 kayıt + bu değişken
+    assert(defter.dersBul("BILB2001").use_count() == 7);
+
+    // Ortalamalar elle: 94.96, 82.4, 77.48, 52.4, 36.4 -> toplam 343.64
+    okul::DersRaporu rapor = defter.dersRaporu("BILB2001");
+    assert(rapor.tamamlananOgrenci == 5);
+    assert(yakin(rapor.ortalama, 343.64 / 5));
+    assert(yakin(rapor.enYuksek, 94.96));
+    assert(yakin(rapor.enDusuk, 36.4));
+
+    // Fizik'te yalnız ara sınav var: öğrenci istatistiğe girmez
+    assert(defter.dersRaporu("FIZ101").kayitliOgrenci == 1);
+    assert(defter.dersRaporu("FIZ101").tamamlananOgrenci == 0);
+
+    auto sira = defter.basariSirasi("BILB2001");
+    assert(sira.front().ogrenci->ad() == "Elif" && sira.back().ogrenci->ad() == "Zeynep");
+
+    auto kalan = defter.kalanlar("BILB2001");
+    assert(kalan.size() == 2);
+    assert(kalan[0].harf == "FD" && kalan[1].harf == "FF");
+
+    int toplam = 0;
+    for (const auto& satir : defter.harfDagilimi("BILB2001")) {
+        toplam += satir.second;
+    }
+    assert(toplam == 5);
+
+    // Alfabetik liste: Arslan, Çelik, Kaya, Şahin, Yılmaz
+    auto sinif = defter.sinifListesi();
+    assert(sinif[0]->soyad() == "Arslan" && sinif[1]->soyad() == "Çelik");
+    assert(sinif[2]->soyad() == "Kaya" && sinif[3]->soyad() == "Şahin");
+    assert(sinif[4]->soyad() == "Yılmaz");
+
+    // Onur listesi. Elif: (4.0*5 + 3.5*6) / 11 = 3.727
+    auto onur = defter.onurListesi(2);
+    assert(onur.size() == 2);
+    assert(yakin(onur[0].first, 41.0 / 11) && onur[0].second == "Elif Çelik (202612347)");
+    assert(yakin(onur[1].first, 3.0));
+    assert(defter.onurListesi(100).size() == 5); // istenenden az öğrenci varsa hepsi
+}
+
 int main() {
     testMetin();
     testOgrenci();
@@ -373,6 +470,8 @@ int main() {
     testAramaAgaci();
     testHashTablosu();
     testAlgoritmalar();
+    testNotDefteri();
+    testOrnekVeri();
     std::cout << "Tüm testler geçti\n";
     return 0;
 }

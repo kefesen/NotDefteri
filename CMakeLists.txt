@@ -11,6 +11,7 @@ add_library(cekirdek
     src/harf_notu.cpp
     src/karne.cpp
     src/metin.cpp
+    src/not_defteri.cpp
     src/odev.cpp
     src/ogrenci.cpp
     src/proje.cpp
